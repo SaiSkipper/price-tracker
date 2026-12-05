@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "price-tracker"
+version = "1.0.0"
+description = "Follow product prices on shop websites, keep their history in SQLite and get an e-mail when they drop."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["requests>=2.31", "beautifulsoup4>=4.12"]
+keywords = ["web-scraping", "price-tracker", "beautifulsoup", "requests", "sqlite", "email", "tkinter", "automation"]
+
+[project.optional-dependencies]
+fast = ["lxml>=5"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+price-tracker = "price_tracker.cli:main"
+
+[project.gui-scripts]
+price-tracker-app = "price_tracker.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["price_tracker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
