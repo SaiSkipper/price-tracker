@@ -88,8 +88,8 @@ def test_removed_product_redirected_to_a_category(fetcher, session):
 
     original_get = session.get
 
-    def get(link, headers=None, timeout=None):
-        response = original_get(link, headers, timeout)
+    def get(link, headers=None, timeout=None, stream=False):
+        response = original_get(link, headers, timeout, stream)
         if link == url:
             response.url = "https://shop.example/cat/bookcases/"  # where the shop sent us
         return response
@@ -99,6 +99,6 @@ def test_removed_product_redirected_to_a_category(fetcher, session):
         lookup(fetcher, url)
     # a redirect to the same product (e.g. a trailing slash) is fine
     session.pages[url] = '<h1>Billy</h1><span class="price">$65</span>'
-    session.get = lambda link, headers=None, timeout=None: (
-        lambda r: (setattr(r, "url", url + "/") or r))(original_get(link, headers, timeout))
+    session.get = lambda link, headers=None, timeout=None, stream=False: (
+        lambda r: (setattr(r, "url", url + "/") or r))(original_get(link, headers, timeout, stream))
     assert lookup(fetcher, url).price == Decimal("65")

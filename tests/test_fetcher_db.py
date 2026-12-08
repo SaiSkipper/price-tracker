@@ -161,3 +161,21 @@ def test_export_and_backup(tmp_path: Path):
         db.backup(tmp_path / "copy.db")
     with Database(tmp_path / "copy.db") as copy:
         assert copy.product(product_id).current_price == Decimal("17.50")
+
+
+def test_csv_export_defuses_formulas_in_names(tmp_path: Path):
+    # The product name is taken from the shop's own page, so the shop decides what it says.
+    trap = '=HYPERLINK("https://evil.example","Click")'
+    with Database(tmp_path / "prices.db") as db:
+        db.record_price(db.add_product(URL, trap, "USD"), Decimal("5"), True, NOW)
+        with open(db.export(tmp_path / "out.csv"), encoding="utf-8-sig") as handle:
+            (row,) = list(csv.DictReader(handle))
+    assert row["product"] == "'" + trap
+    assert row["url"] == URL and row["price"] == "5.00"
+
+
+def test_a_huge_page_is_refused(fetcher, session):
+    # A page far bigger than any product page is refused instead of filling the memory.
+    session.pages[URL] = b"<html>" + b"x" * (6 * 1024 * 1024)
+    with pytest.raises(FetchError, match="too large"):
+        fetcher.get(URL)

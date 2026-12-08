@@ -23,6 +23,7 @@ USER_AGENT = f"Mozilla/5.0 (compatible; {AGENT_NAME}/{__version__}; personal pri
 HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
            "Accept-Language": "en-US,en;q=0.8,ar;q=0.6"}
 RETRY_STATUS = {429, 500, 502, 503, 504}
+MAX_PAGE_BYTES = 5 * 1024 * 1024  # product pages are far smaller; a bigger answer is refused, not kept in memory
 
 
 class FetchError(Exception):
@@ -57,7 +58,7 @@ class Fetcher:
         for attempt in range(self.retries + 1):
             self._wait_turn(host)
             try:
-                response = self.session.get(url, headers=HEADERS, timeout=self.timeout)
+                response = self.session.get(url, headers=HEADERS, timeout=self.timeout, stream=True)
             except requests.exceptions.Timeout:
                 error = FetchError(f"{host} did not answer within {self.timeout:g} seconds. Try again later.")
             except requests.exceptions.SSLError:
@@ -90,7 +91,7 @@ class Fetcher:
         kind = response.headers.get("Content-Type", "text/html").split(";")[0].strip().lower()
         if kind and "html" not in kind and "xml" not in kind and not kind.startswith("text/"):
             raise FetchError(f"This link is not a web page ({kind}). Open the product page and copy its link.")
-        return Page(response.url or "", response.content)
+        return Page(response.url or "", _body(response, host))
 
     def _wait_turn(self, host: str) -> None:
         last = self._last_visit.get(host)
@@ -107,15 +108,34 @@ class Fetcher:
         if root not in self._robots:
             self._robots[root] = None
             try:
-                response = self.session.get(f"{root}/robots.txt", headers=HEADERS, timeout=self.timeout)
+                response = self.session.get(f"{root}/robots.txt", headers=HEADERS, timeout=self.timeout, stream=True)
                 if response.status_code == 200 and "html" not in response.headers.get("Content-Type", ""):
                     rules = RobotFileParser()
-                    rules.parse(response.text.splitlines())
+                    rules.parse(_body(response, parts.netloc).decode("utf-8", "replace").splitlines())
                     self._robots[root] = rules
-            except requests.exceptions.RequestException:
+            except (requests.exceptions.RequestException, FetchError):
                 pass
         rules = self._robots[root]
         return rules is None or rules.can_fetch(AGENT_NAME, url)
+
+
+def _body(response: requests.Response, host: str) -> bytes:
+    """The answer's bytes, refused once they pass MAX_PAGE_BYTES instead of being read to the end."""
+    too_large = FetchError(f"{host} sent a page too large to be a product page (over "
+                           f"{MAX_PAGE_BYTES // (1024 * 1024)} MB).")
+    try:
+        if int(response.headers.get("Content-Length") or 0) > MAX_PAGE_BYTES:
+            raise too_large
+        body = bytearray()
+        for chunk in response.iter_content(64 * 1024):
+            body += chunk
+            if len(body) > MAX_PAGE_BYTES:
+                raise too_large
+        return bytes(body)
+    except ValueError:  # a Content-Length that is not a number
+        raise FetchError(f"{host} sent a broken answer.") from None
+    finally:
+        response.close()
 
 
 def _retry_after(response: requests.Response, attempt: int) -> float:

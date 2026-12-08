@@ -112,6 +112,11 @@ class Product:
         return self.changes > 1 and self.current_price is not None and self.current_price == self.lowest_price
 
 
+def _csv_text(value: str) -> str:
+    """Text Excel shows as typed when it opens a CSV: one that starts like a formula gets a leading '."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@") else value
+
+
 class Database:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
@@ -241,7 +246,8 @@ class Database:
         rows = []
         for product in self.products():
             for point in self.history(product.id):
-                rows.append({"product_id": product.id, "product": product.name, "url": product.url,
+                # the name is taken from the shop's page: one written like a formula must not run in Excel
+                rows.append({"product_id": product.id, "product": _csv_text(product.name), "url": product.url,
                              "date": point.checked_at.isoformat(sep=" "), "price": str(point.price),
                              "currency": product.currency,
                              "in_stock": "" if point.in_stock is None else ("yes" if point.in_stock else "no")})

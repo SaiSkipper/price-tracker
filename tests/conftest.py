@@ -19,6 +19,12 @@ class FakeResponse:
         self.text = self.content.decode("utf-8", "replace")
         self.headers = {"Content-Type": "text/html; charset=utf-8", **(headers or {})}
 
+    def iter_content(self, chunk_size: int = 1):
+        return (self.content[i:i + chunk_size] for i in range(0, len(self.content), chunk_size))
+
+    def close(self) -> None:
+        pass
+
 
 class FakeSession:
     """Answers requests from a dict {url: html | (status, body, headers) | exception}. Records every call."""
@@ -27,7 +33,8 @@ class FakeSession:
         self.pages = dict(pages or {})
         self.calls: list[str] = []
 
-    def get(self, url: str, headers: dict | None = None, timeout: float | None = None) -> FakeResponse:
+    def get(self, url: str, headers: dict | None = None, timeout: float | None = None,
+            stream: bool = False) -> FakeResponse:
         self.calls.append(url)
         answer = self.pages.get(url)
         if answer is None:
