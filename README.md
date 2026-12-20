@@ -162,3 +162,7 @@ then says so instead of trying to get around it.
 - Browser extension: add the product you are looking at with one click
 - Compare the same product across several shops
 - Telegram or WhatsApp alerts besides e-mail
+
+## License
+
+MIT, see [LICENSE](LICENSE).
