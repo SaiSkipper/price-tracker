@@ -5,6 +5,8 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
+    # Only when a new release falls outside the allowed range, not to raise every minimum.
+    versioning-strategy: increase-if-necessary
     groups:
       python-packages:
         patterns: ["*"]
