@@ -13,7 +13,6 @@ import tkinter as tk
 import webbrowser
 from datetime import datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
-from email.utils import parseaddr
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable
