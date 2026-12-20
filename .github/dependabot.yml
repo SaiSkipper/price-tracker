@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # Once a month, one pull request for all Python packages and one for all GitHub actions.
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      python-packages:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
