@@ -1,6 +1,6 @@
 # Price Tracker
 
-![tests](https://img.shields.io/badge/tests-79%20passed-brightgreen)
+[![tests](https://github.com/SaiSkipper/price-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/SaiSkipper/price-tracker/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![requests](https://img.shields.io/badge/requests-2.31-green)
 ![beautifulsoup4](https://img.shields.io/badge/beautifulsoup4-4.12-green)
