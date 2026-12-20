@@ -92,6 +92,7 @@ def test_cli_demo_and_schedule(tmp_path: Path, capsys):
     out = capsys.readouterr().out
     assert "is now $74.99, at or below your target of $79.00" in out
     assert "Mechanical Keyboard K87 is back in stock" in out
+    assert "Checked 4 product(s): 3 changed, 2 alert(s), 0 failed." in out  # the unchanged one is counted too
     assert main(["--db", str(tmp_path / "p.db"), "schedule", "--every", "4"]) == 0
     assert "check --email --quiet" in capsys.readouterr().out
 

@@ -67,6 +67,10 @@ def print_products(products: list[Product]) -> None:
 
 
 def print_results(results: list[CheckResult]) -> None:
+    alerts = sum(len(result.alerts) for result in results)
+    failed = sum(not result.ok for result in results)
+    changed = sum(result.changed for result in results)
+    print(f"Checked {len(results)} product(s): {changed} changed, {alerts} alert(s), {failed} failed.")
     for result in results:
         p = result.product
         if not result.ok:
@@ -110,9 +114,6 @@ def cmd_check(args: argparse.Namespace, db: Database) -> int:
     results = check_all(db, make_fetcher(args, settings), settings, progress=progress)
     alerts = [alert for result in results for alert in result.alerts]
     failed = [r for r in results if not r.ok]
-    changed = [r for r in results if r.changed]
-    print(f"Checked {len(results)} product(s): {len(changed)} changed, {len(alerts)} alert(s), "
-          f"{len(failed)} failed.")
     print_results(results)
     if alerts and args.email:
         smtp = load_smtp()
