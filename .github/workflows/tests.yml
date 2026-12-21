@@ -17,6 +17,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev,fast]"
+      - run: ruff check .
       - run: pytest -v
       - name: Run the demo (a local shop, price history, a check with alerts)
         run: price-tracker --db build/demo-run.db demo

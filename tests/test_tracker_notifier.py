@@ -6,8 +6,18 @@ from decimal import Decimal
 
 import pytest
 
-from price_tracker.notifier import (SmtpSettings, build_alert_email, connect, detect_provider, explain_error,
-                                    read_dotenv, save_dotenv, send_alerts, settings_values, subject_for)
+from price_tracker.notifier import (
+    SmtpSettings,
+    build_alert_email,
+    connect,
+    detect_provider,
+    explain_error,
+    read_dotenv,
+    save_dotenv,
+    send_alerts,
+    settings_values,
+    subject_for,
+)
 from price_tracker.settings import Settings
 from price_tracker.tracker import Kind, add_product, check_all, check_product, lookup
 

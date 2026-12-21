@@ -10,7 +10,7 @@ import pytest
 import requests
 
 from price_tracker.db import Database, from_milli, to_milli
-from price_tracker.fetcher import FetchError, Fetcher
+from price_tracker.fetcher import Fetcher, FetchError
 
 from .conftest import NOW, FakeSession
 

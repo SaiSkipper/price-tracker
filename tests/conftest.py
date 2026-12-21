@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gc
+import json
 from datetime import datetime
 
 import pytest
@@ -50,9 +51,10 @@ class FakeSession:
 
 def page(price: str, name: str = "Desk Lamp", currency: str = "USD", stock: str = "InStock") -> str:
     """A product page with JSON-LD, the way most shops write it."""
-    return ('<html><head><script type="application/ld+json">{"@type": "Product", "name": "%s", "offers": '
-            '{"@type": "Offer", "price": "%s", "priceCurrency": "%s", "availability": "https://schema.org/%s"}}'
-            '</script></head><body><h1>%s</h1></body></html>' % (name, price, currency, stock, name))
+    product = {"@type": "Product", "name": name, "offers": {"@type": "Offer", "price": price, "priceCurrency": currency,
+                                                           "availability": f"https://schema.org/{stock}"}}
+    return (f'<html><head><script type="application/ld+json">{json.dumps(product)}</script></head>'
+            f"<body><h1>{name}</h1></body></html>")
 
 
 @pytest.fixture

@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Callable
 from urllib.parse import urlparse
 
 from .db import Database, Product
-from .fetcher import FetchError, Fetcher
+from .fetcher import Fetcher, FetchError
 from .parser import PageInfo, ParseError, extract
 from .prices import format_price, parse_price, percent_change
 from .settings import Settings

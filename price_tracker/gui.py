@@ -11,18 +11,26 @@ import tempfile
 import threading
 import tkinter as tk
 import webbrowser
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Callable
 
 from .cli import ago, change_text, status_text
 from .db import Database, PricePoint, Product
 from .demo import DemoShop, seed
 from .fetcher import Fetcher
-from .notifier import (SmtpSettings, detect_provider, explain_error, load_smtp, save_dotenv, send_alerts, send_test,
-                       settings_values)
+from .notifier import (
+    SmtpSettings,
+    detect_provider,
+    explain_error,
+    load_smtp,
+    save_dotenv,
+    send_alerts,
+    send_test,
+    settings_values,
+)
 from .parser import PageInfo
 from .prices import format_price
 from .settings import DATABASE_FILE, SMTP_FILE, Settings

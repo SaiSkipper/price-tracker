@@ -15,13 +15,13 @@ import re
 import smtplib
 import socket
 import ssl
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from html import escape
 from pathlib import Path
-from typing import Callable, Iterator, Mapping
 
 from .tracker import Alert, Kind
 
