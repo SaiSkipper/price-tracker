@@ -149,7 +149,7 @@ pytest
 The tests never use the internet. Pages come from a fake HTTP session or from the demo shop running on
 `127.0.0.1`, e-mail goes to a fake SMTP server, and the database is in memory or in a temporary folder.
 They cover price formats, every parser method, robots.txt, retries, alert rules, the command line and the
-app. They run on GitHub Actions on Linux and Windows with Python 3.10, 3.12 and 3.13.
+app. They run on GitHub Actions on Linux and Windows with Python 3.10, 3.12, 3.13 and 3.14.
 
 ## Use it responsibly
 
