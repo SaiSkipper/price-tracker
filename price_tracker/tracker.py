@@ -67,8 +67,8 @@ def find_alert(before: Product, after: Product, settings: Settings) -> Alert | N
     send the same e-mail every hour.
     """
     old, new = before.current_price, after.current_price
-    if new is None:
-        return None
+    if new is None or (before.currency and after.currency and before.currency != after.currency):
+        return None  # 45 EUR after 50 USD is not a drop: the two numbers cannot be compared
     target = after.target_price
     if settings.notify_target and target is not None and new <= target and (old is None or old > target):
         return Alert(after, Kind.TARGET, old, new)

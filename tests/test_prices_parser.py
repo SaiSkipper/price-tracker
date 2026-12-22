@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 import pytest
@@ -23,6 +24,18 @@ from .conftest import page
     ("٣٥٫٥٠ ر.س", "35.50", "SAR"),  # Arabic-Indic digits and decimal mark
     ("Price: 5 10% off", "5", ""),  # a space only joins groups of three digits
     ("CHF 1'250.00", "1250.00", "CHF"),
+    ("20% off $45.00", "45.00", "USD"),  # the number next to the currency
+    ("2 for $10.00", "10.00", "USD"),
+    ("Pack of 6 £3.50", "3.50", "GBP"),
+    ("5,00 € 3,00 €", "5.00", "EUR"),
+    ("$5.00 - $9.00", "5.00", "USD"),
+    ("$ 12 99", "12.99", "USD"),  # cents printed in an element of their own
+    ("$ 12. 99", "12.99", "USD"),
+    ("$ 1,012 . 99 each", "1012.99", "USD"),
+    ("12€99", "12.99", "EUR"),
+    ("$12 24 months", "12", "USD"),
+    (".99 $", "0.99", "USD"),
+    ("₹1,29,999", "129999", "INR"),
 ])
 def test_parse_price(text, amount, currency):
     assert parse_price(text) == Price(Decimal(amount), currency)
@@ -56,6 +69,44 @@ def test_json_ld_graph_and_several_offers():
             '{"price": 33, "priceCurrency": "USD", "availability": "InStock"}]}]}</script>')
     info = extract(html)
     assert info.price == Decimal("33") and info.in_stock  # cheapest offer that can be bought
+
+
+def json_ld(offers):
+    return (f'<h1>Lamp</h1><script type="application/ld+json">'
+            f'{json.dumps({"@type": "Product", "name": "Lamp", "offers": offers})}</script>')
+
+
+@pytest.mark.parametrize("price, currency, expected", [
+    ("49.990", "SAR", "49.99"), ("1299.000", "eur", "1299"), (1.125, "USD", "1.125"), ("1,299.00", "USD", "1299"),
+    ("12.500", "JOD", "12.5"),
+])
+def test_a_dot_in_structured_data_is_always_the_decimal_mark(price, currency, expected):
+    info = extract(json_ld({"price": price, "priceCurrency": currency}))
+    assert (info.price, info.currency) == (Decimal(expected), currency.upper())
+
+
+def test_machine_prices_in_meta_microdata_and_attributes():
+    meta = '<meta property="product:price:amount" content="29.000"><meta property="product:price:currency" content="AED">'
+    assert extract(f"<h1>Lamp</h1>{meta}").price == Decimal("29")
+    assert extract('<h1>Lamp</h1><span itemprop="price" content="19.990">19.99</span>').price == Decimal("19.99")
+    cents = '<h1>Lamp</h1><span class="price" data-price="2999">$29.99</span>'
+    assert extract(cents).price == Decimal("29.99")
+    assert extract('<h1>Lamp</h1><span class="price" data-price="29.990"></span>').price == Decimal("29.99")
+
+
+def test_price_specifications():
+    now = {"@type": "UnitPriceSpecification", "price": "8.99", "priceCurrency": "EUR"}
+    before = {**now, "price": "12.00", "priceType": "https://schema.org/StrikethroughPrice"}
+    per_kilo = {**now, "price": "1.10", "referenceQuantity": {"value": 1, "unitCode": "KGM"}}
+    info = extract(json_ld({"@type": "Offer", "priceSpecification": [before, per_kilo, now]}))
+    assert (info.price, info.currency) == (Decimal("8.99"), "EUR")
+
+
+def test_a_related_product_is_not_the_product():
+    html = ('<h1>Sofa</h1><script type="application/ld+json">{"@type": "Product", "name": "Sofa", "isRelatedTo": '
+            '{"@type": "Product", "name": "Cushion", "offers": {"price": "9", "priceCurrency": "USD"}}}</script>'
+            '<span class="price">$450.00</span>')
+    assert extract(html).price == Decimal("450.00")
 
 
 def test_broken_json_ld_falls_back_to_other_methods():

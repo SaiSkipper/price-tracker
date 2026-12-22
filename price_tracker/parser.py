@@ -22,7 +22,7 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
-from .prices import Price, find_currency, parse_price
+from .prices import Price, find_currency, parse_machine_price, parse_price
 
 try:  # lxml is faster; the parser that comes with Python is used when it is not installed
     import lxml  # noqa: F401
@@ -59,6 +59,8 @@ NOT_THE_PRICE_TEXT = re.compile(r"/\s*(mo|month|week)\b|per month|a month|monthl
                                 r"\boff\b|from\s*$", re.I)
 ROBOT_CHECK = re.compile(r"captcha|robot check|are you a robot|unusual traffic|verify you are (a )?human|"
                          r"access denied|request blocked|click the button below to continue shopping", re.I)
+# Parts of a product's JSON-LD that hold prices or other products
+NOT_THIS_PRODUCT = {"offers", "isRelatedTo", "isSimilarTo", "isAccessoryOrSparePartFor", "isConsumableFor"}
 LISTING_TYPES = {"CollectionPage", "ItemList", "SearchResultsPage", "OfferCatalog"}
 
 
@@ -131,10 +133,7 @@ def _from_json_ld(soup: BeautifulSoup) -> Found | None:
         offers = list(_offers(product.get("offers")))
         prices = []
         for offer in offers:
-            raw = offer.get("price", offer.get("lowPrice"))
-            if raw is None and isinstance(offer.get("priceSpecification"), dict):
-                raw = offer["priceSpecification"].get("price")
-            price = parse_price(str(raw), str(offer.get("priceCurrency") or "")) if raw is not None else None
+            price = _offer_price(offer)
             if price:
                 prices.append((price, _availability(offer.get("availability"))))
         if prices:
@@ -142,6 +141,21 @@ def _from_json_ld(soup: BeautifulSoup) -> Found | None:
             in_stock = [p for p in prices if p[1] is not False] or prices
             price, stock = min(in_stock, key=lambda p: p[0].amount)
             return price, str(product.get("name") or ""), stock, "structured data (JSON-LD)"
+    return None
+
+
+def _offer_price(offer: dict) -> Price | None:
+    specifications = offer.get("priceSpecification")
+    specifications = specifications if isinstance(specifications, list) else [specifications]
+    for node in [offer, *specifications]:
+        if not isinstance(node, dict) or "referenceQuantity" in node:  # a price per kilo or litre
+            continue
+        if re.search(r"list|strikethrough|srp", str(node.get("priceType") or ""), re.I):  # the price before a sale
+            continue
+        for key in ("price", "lowPrice"):
+            price = parse_machine_price(node.get(key), str(node.get("priceCurrency") or offer.get("priceCurrency") or ""))
+            if price:
+                return price
     return None
 
 
@@ -166,7 +180,7 @@ def _walk(node: Any, depth: int) -> Iterator[dict]:
         if any(str(t).split("/")[-1] in ("Product", "ProductModel", "IndividualProduct") for t in types):
             yield node
         for key, value in node.items():
-            if key != "offers" and isinstance(value, (dict, list)):
+            if key not in NOT_THIS_PRODUCT and isinstance(value, (dict, list)):
                 yield from _walk(value, depth + 1)
 
 
@@ -195,7 +209,9 @@ def _from_microdata(soup: BeautifulSoup) -> Found | None:
         return None
     currency_tag = soup.find(attrs={"itemprop": "priceCurrency"})
     currency = (currency_tag.get("content") or currency_tag.get_text(strip=True)) if currency_tag else ""
-    price = parse_price(element.get("content") or element.get_text(" ", strip=True), str(currency))
+    content = element.get("content")
+    price = parse_machine_price(content, str(currency)) if content else \
+        parse_price(element.get_text(" ", strip=True), str(currency))
     if price is None:
         return None
     product = soup.find(attrs={"itemtype": re.compile("schema.org/Product", re.I)})
@@ -210,7 +226,7 @@ def _from_meta(soup: BeautifulSoup) -> Found | None:
     amount = _meta(soup, "product:price:amount", "og:price:amount")
     if not amount:
         return None
-    price = parse_price(amount, _meta(soup, "product:price:currency", "og:price:currency"))
+    price = parse_machine_price(amount, _meta(soup, "product:price:currency", "og:price:currency"))
     if price is None:
         return None
     stock = _meta(soup, "product:availability", "og:availability").lower()
@@ -250,10 +266,11 @@ def _from_price_class(soup: BeautifulSoup) -> Found | None:
     for position, element in enumerate(soup.select('[class*="price" i], [id*="price" i], [data-price]')):
         if _is_not_the_price(element):
             continue
-        raw = element.get("data-price") or element.get("content") or element.get_text(" ", strip=True)
-        if not raw or len(raw) > 40 or NOT_THE_PRICE_TEXT.search(raw):  # a block of text, "$5/month"…
+        raw = element.get_text(" ", strip=True)
+        if len(raw) > 40 or NOT_THE_PRICE_TEXT.search(raw):  # a block of text, "$5/month"…
             continue
-        price = parse_price(raw)
+        # what is printed comes first: some shops keep cents in data-price ("2999")
+        price = parse_price(raw) or parse_machine_price(element.get("content") or element.get("data-price"))
         if price is None:
             continue
         score = 2 if any(LIKELY_PRICE.search(_names(tag)) for tag in [element, *element.parents][:3]) else 0
@@ -326,7 +343,7 @@ def _page_name(soup: BeautifulSoup) -> str:
 
 
 def _page_currency(soup: BeautifulSoup) -> str:
-    return _meta(soup, "product:price:currency", "og:price:currency") or find_currency(
+    return _meta(soup, "product:price:currency", "og:price:currency").upper() or find_currency(
         " ".join(t.get_text(" ", strip=True) for t in soup.select('[class*="price" i]')[:5]))
 
 

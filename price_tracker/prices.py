@@ -22,7 +22,14 @@ OUT_SYMBOLS = {"USD": "$", "GBP": "£", "EUR": "€"}
 
 # Arabic-Indic and Persian digits, and the Arabic decimal (٫) and thousands (٬) marks
 DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567890123456789.,")
-NUMBER = re.compile(r"\d[\d.,'   ]*\d|\d")
+SPACES = re.compile(r"\s+")
+# "1 299,00" and "1'299.50": a space or ' only joins groups of three digits
+NUMBER = re.compile(r"(?<![\d.,])\d{1,3}(?:[ '’]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)*|(?<!\d)[.,]\d+")
+_MARK = "|".join([re.escape(symbol) for symbol, _ in SYMBOLS] + [rf"(?<![A-Za-z]){c}(?![A-Za-z])" for c in sorted(CODES)])
+MARK = re.compile(_MARK)
+CENTS_APART = re.compile(rf"({_MARK})\s*(\d[\d,]*)(?:\s*[.,]\s+|\s+[.,]\s*)(\d{{2}})(?!\d)")
+CENTS_AFTER_SPACE = re.compile(rf"({_MARK})\s*(\d[\d,]*) (\d{{2}})(?=\s*(?:$|{_MARK}))")
+CENTS_AFTER_MARK = re.compile(rf"(?<![\d.,])(\d+)({_MARK})(\d{{2}})(?![\d.,%])")
 
 
 @dataclass(frozen=True)
@@ -51,7 +58,7 @@ def to_decimal(raw: str, currency: str = "") -> Decimal | None:
     When both "." and "," appear, the last one is the decimal mark. A single separator followed by
     exactly three digits is a thousands separator ("1,299"), except "." in three-decimal currencies.
     """
-    raw = raw.translate(DIGITS).replace(" ", " ").replace(" ", " ").replace("'", " ").strip()
+    raw = raw.translate(DIGITS).replace("’", "'").replace(" ", " ").replace(" ", " ").replace("'", " ").strip()
     parts = raw.split(" ")
     kept = [parts[0]]
     for part in parts[1:]:  # "1 299,00": a space separates thousands only before a group of three digits
@@ -60,6 +67,8 @@ def to_decimal(raw: str, currency: str = "") -> Decimal | None:
         else:
             break
     text = "".join(kept)
+    if text[:1] in (".", ","):  # ".99"
+        text = "0" + text
     dot, comma = text.rfind("."), text.rfind(",")
     if dot >= 0 and comma >= 0:
         decimal_mark = "." if dot > comma else ","
@@ -87,18 +96,44 @@ def to_decimal(raw: str, currency: str = "") -> Decimal | None:
 
 
 def parse_price(text: str, currency: str = "") -> Price | None:
-    """The first price in a piece of text, or None. `currency` is used when the text names none."""
+    """The first price in a piece of text, or None. `currency` is used when the text names none.
+
+    A number next to a currency wins over one that is not ("20% off $45.00", "Pack of 6 £3.50").
+    """
     if text is None:
         return None
-    text = str(text).translate(DIGITS)
+    text = _join_cents(SPACES.sub(" ", str(text).translate(DIGITS)))
     currency = find_currency(text) or currency
-    match = NUMBER.search(text)
-    if not match:
+    numbers = [m for m in NUMBER.finditer(text) if not re.match(r"\s*%", text[m.end():])]
+    if not numbers:
         return None
-    amount = to_decimal(match.group(), currency)
+    marks = list(MARK.finditer(text))
+    before = [n for n in numbers if any(not text[m.end():n.start()].strip() for m in marks if m.end() <= n.start())]
+    after = [n for n in numbers if any(not text[n.end():m.start()].strip() for m in marks if m.start() >= n.end())]
+    if marks and marks[-1].start() > numbers[-1].start():  # "5,00 € 3,00 €": the currency follows its number
+        before, after = after, before
+    amount = to_decimal((before or after or numbers)[0].group(), currency)
     if amount is None or amount <= 0:
         return None
     return Price(amount, currency)
+
+
+def parse_machine_price(value: object, currency: str = "") -> Price | None:
+    """A price written for programs (JSON-LD, meta tags): "49.990" is 49.99 there, never 49,990."""
+    text = str(value if value is not None else "").strip()
+    code = currency.strip().upper()
+    currency = code if CODE_PATTERN.fullmatch(code) else find_currency(currency)
+    if not re.fullmatch(r"\d{1,12}(\.\d+)?", text):
+        return parse_price(text, currency)
+    amount = Decimal(text)
+    return Price(amount, currency) if amount > 0 else None
+
+
+def _join_cents(text: str) -> str:
+    """Shops print cents in an element of their own: "$ 12 99", "$ 12. 99" and "12€99" are all 12.99."""
+    text = CENTS_APART.sub(r"\1\2.\3", text)
+    text = CENTS_AFTER_SPACE.sub(r"\1\2.\3", text)
+    return CENTS_AFTER_MARK.sub(r"\1.\3\2", text)
 
 
 def format_price(amount: Decimal | None, currency: str = "") -> str:

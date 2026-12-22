@@ -111,8 +111,9 @@ def test_check_all_continues_after_a_broken_page(db, fetcher, session):
 def test_currency_follows_the_shop(db, fetcher, session):
     product = follow(db, fetcher, session)
     session.pages[URL] = page("45", currency="EUR")
-    check_product(db, fetcher, product, Settings(), NOW + timedelta(days=1))
+    result = check_product(db, fetcher, product, Settings(), NOW + timedelta(days=1))
     assert db.product(product.id).currency == "EUR"
+    assert not result.alerts, "45 EUR after 50 USD is not a price drop"
 
 
 # --------------------------------------------------------------------------- e-mail
