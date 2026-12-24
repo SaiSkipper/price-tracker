@@ -189,3 +189,22 @@ def test_add_dialog_forgets_the_result_when_the_link_changes(tmp_path: Path, win
     assert app.db.products() == []  # nothing saved with the espresso machine's price
     assert "Look up again" in dialog.message.cget("text")
     app.home_db.close()
+
+
+def test_an_unexpected_error_is_shown_once(monkeypatch):
+    import types
+
+    from price_tracker import gui as module
+
+    shown = []
+    window = types.SimpleNamespace()
+    module.show_errors(window)
+    error = ValueError("odd file")
+
+    def showerror(title, text):
+        shown.append(text)
+        window.report_callback_exception(ValueError, error, None)  # it repeats while the message is open
+
+    monkeypatch.setattr(module.messagebox, "showerror", showerror)
+    window.report_callback_exception(ValueError, error, None)
+    assert len(shown) == 1 and "ValueError: odd file" in shown[0]

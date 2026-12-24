@@ -1,0 +1,44 @@
+name: Release
+
+# A tag like v1.1.0 builds the Windows program, tries it and publishes it. Started by hand, it only builds and tries it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[fast]" "pyinstaller>=6.11"
+      - run: python scripts/build_exe.py
+      - name: Try the packed program
+        timeout-minutes: 3
+        run: |
+          $check = Join-Path $env:RUNNER_TEMP "check"
+          $run = Start-Process "dist/PriceTracker/PriceTracker.exe" -ArgumentList "--check", $check -Wait -PassThru
+          if (Test-Path "$check/error.txt") { Get-Content "$check/error.txt" }
+          if ($run.ExitCode -ne 0 -or -not (Test-Path "$check/ok.txt")) { exit 1 }
+      - run: Copy-Item LICENSE "dist/PriceTracker/LICENSE.txt"
+      - run: Compress-Archive -Path "dist/PriceTracker" -DestinationPath PriceTracker-windows.zip
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: PriceTracker-windows.zip
+          body: |
+            **Price Tracker for Windows.** Python is not needed.
+
+            1. Download `PriceTracker-windows.zip` below and extract it.
+            2. Open the `PriceTracker` folder and start `PriceTracker.exe`.
+
+            It checks prices while its window is open; checking on a schedule with the window closed needs the Python version.
+
+            The program is not signed with a paid certificate, so Windows may warn about it or, with Smart App Control
+            on, refuse to start it. In that case use the Python version from the README.

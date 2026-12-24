@@ -44,6 +44,15 @@ A desktop app with a price chart, and a command line that can run on a schedule.
    *no price was found, give a CSS selector*. One broken page does not stop the other checks.
 7. **Exports** the whole history to CSV (opens in Excel) or JSON.
 
+## Download for Windows
+
+**[Download PriceTracker-windows.zip](https://github.com/SaiSkipper/price-tracker/releases/latest/download/PriceTracker-windows.zip)**,
+extract it and start `PriceTracker.exe`. Python is not needed.
+It checks prices while its window is open; checking on a schedule with the window closed needs the command line below.
+
+The program is built from this code by [GitHub Actions](.github/workflows/release.yml), but it is not signed with a
+paid certificate. Windows may warn about it, and Smart App Control refuses to start it. If so, use Python as below.
+
 ## Installation
 
 ```bash
