@@ -26,6 +26,16 @@ jobs:
           $run = Start-Process "dist/PriceTracker/PriceTracker.exe" -ArgumentList "--check", $check -Wait -PassThru
           if (Test-Path "$check/error.txt") { Get-Content "$check/error.txt" }
           if ($run.ExitCode -ne 0 -or -not (Test-Path "$check/ok.txt")) { exit 1 }
+      - name: Open it like a user
+        run: |
+          $app = Start-Process "dist/PriceTracker/PriceTracker.exe" -PassThru
+          Start-Sleep 15
+          $app.Refresh()
+          $title = $app.MainWindowTitle
+          "Window: '$title', closed: $($app.HasExited)"
+          $bad = $app.HasExited -or -not $title -or $title -match "exception|wrong|error"
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+          if ($bad) { exit 1 }
       - run: Copy-Item LICENSE "dist/PriceTracker/LICENSE.txt"
       - run: Compress-Archive -Path "dist/PriceTracker" -DestinationPath PriceTracker-windows.zip
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
